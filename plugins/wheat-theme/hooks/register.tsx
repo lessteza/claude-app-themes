@@ -137,14 +137,14 @@ export const register: Register = on => {
 
   // The toggle: a small glyph in the gutter beside the message box (desktop app).
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'desktop' || e.props.maxColumns < 3 || !(await read($, showToggle))) {
+    if (e.surface !== 'desktop' || e.props.maxColumns < 6 || !(await read($, showToggle))) {
       return next(e)
     }
     const { Box, Client } = $.ui.resolve(e)
     const current = await read($, scheme)
     return (
-      <Box width={3}>
-        <Client key="scheme" module="./mode-toggle.tsx" props={{ scheme: current }} width={3} />
+      <Box>
+        <Client key="scheme" module="./mode-toggle.tsx" props={{ scheme: current }} />
       </Box>
     )
   })

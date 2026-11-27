@@ -42,7 +42,7 @@ test('the toggle cycles auto, light, dark and back, and every chat follows', asy
   const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', in: 'scheme' }))?.text).toBe('🌗')
 
-  for (const [glyph, scheme] of [['☀️', 'light'], ['🌙', 'dark'], ['🌗', 'auto']] as const) {
+  for (const [glyph, scheme] of [['🌞', 'light'], ['🌙', 'dark'], ['🌗', 'auto']] as const) {
     await ui.pointer({ type: 'down', x: 0, y: 0, button: 'left' })
     expect((await ui.find({ type: 'Text', in: 'scheme' }))?.text).toBe(glyph)
     expect(writes.at(-1)).toEqual({ path: '/home/test/.claude/wheat-theme-mode', text: scheme })

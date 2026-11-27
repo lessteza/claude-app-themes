@@ -5,11 +5,13 @@ import type { ClientModule } from 'claude-code'
 type Props = { scheme: 'auto' | 'light' | 'dark' }
 type State = { isListening: true }
 
-// Emoji, because the desktop app ignores text size here and they draw larger.
-const GLYPH = { auto: '🌗', light: '☀️', dark: '🌙' } as const
+// Color emoji in a small rounded chip: the desktop app ignores text size here,
+// so the chip is what makes the button bigger. (Plain ☀ falls back to a tiny
+// text glyph, so the sun is 🌞.)
+const GLYPH = { auto: '🌗', light: '🌞', dark: '🌙' } as const
 
 const ModeToggle: ClientModule<Props, State> = (props, surface) => {
-  const { Text } = surface.elements
+  const { Box, Text } = surface.elements
 
   if (surface.state === undefined) {
     surface.onPointer(event => {
@@ -21,7 +23,11 @@ const ModeToggle: ClientModule<Props, State> = (props, surface) => {
     surface.setState({ isListening: true })
   }
 
-  return <Text bold>{GLYPH[props.scheme] ?? GLYPH.auto}</Text>
+  return (
+    <Box borderStyle="round" paddingX={1} alignItems="center" justifyContent="center">
+      <Text bold>{GLYPH[props.scheme] ?? GLYPH.auto}</Text>
+    </Box>
+  )
 }
 
 export default ModeToggle
