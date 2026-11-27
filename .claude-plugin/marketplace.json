@@ -1,6 +1,6 @@
 {
   "name": "claude-app-themes",
-  "owner": { "name": "mbehrooz" },
+  "owner": { "name": "lessteza" },
   "plugins": [
     {
       "name": "wheat-theme",
