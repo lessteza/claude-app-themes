@@ -1,0 +1,11 @@
+{
+  "name": "claude-app-themes",
+  "owner": { "name": "mbehrooz" },
+  "plugins": [
+    {
+      "name": "wheat-theme",
+      "source": "./plugins/wheat-theme",
+      "description": "Custom color themes for Claude Code in the Claude desktop app, set from a Mac picker app or the /wheat-theme command."
+    }
+  ]
+}
