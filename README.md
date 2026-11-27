@@ -30,7 +30,7 @@ Answer `y` to add the marketplace, then pick a scope. The default look is wheat 
 
 ## Pick colors
 
-**With the Mac app:** download **Wheat Theme Picker.zip** from the [latest release](https://github.com/mbehrooz/claude-app-themes/releases/latest), unzip it, and open **Wheat Theme Picker.app** (or build it yourself, below). The app isn't notarized, so the first time, right-click it and choose **Open**. Choose a preset or your own background and text colors for light and dark mode, then press **Apply to Claude**.
+**With the Mac app:** download **Wheat.Theme.Picker.zip** from the [latest release](https://github.com/mbehrooz/claude-app-themes/releases/latest), unzip it, and open **Wheat Theme Picker.app** (or build it yourself, below). The app isn't notarized, so the first time, right-click it and choose **Open**. Choose a preset or your own background and text colors for light and dark mode, then press **Apply to Claude**.
 
 **Without the app:** open `theme-picker/index.html` in a browser, choose colors, and paste the command it gives you into Claude Code:
 
