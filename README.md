@@ -40,6 +40,16 @@ Answer `y` to add the marketplace, then pick a scope. The default look is wheat 
 
 `/wheat-theme reset` goes back to wheat.
 
+## Switch light and dark from Claude
+
+In Claude Code in the desktop app, a small icon sits beside the message box. Click it to cycle:
+
+- ◐ **Auto**: follow your Mac's light or dark setting
+- ☀ **Light**: always light
+- ☾ **Dark**: always dark
+
+Every Claude Code chat follows the choice. It's saved in `~/.claude/wheat-theme-mode`.
+
 The picker won't let you apply colors that Claude would refuse to paint (when colored text such as links or errors would be too hard to read).
 
 ## Build the Mac app

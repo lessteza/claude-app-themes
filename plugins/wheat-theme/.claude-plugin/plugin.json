@@ -1,6 +1,7 @@
 {
   "name": "wheat-theme",
-  "version": "0.2.0",
-  "description": "Custom color themes for Claude Code in the Claude desktop app",
-  "license": "MIT"
+  "version": "0.3.0",
+  "description": "Custom color themes for Claude Code in the Claude desktop app, with a light/dark toggle beside the message box",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
 }

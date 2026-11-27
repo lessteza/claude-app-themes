@@ -1,11 +1,16 @@
+import { atom, read, update } from 'claude-code'
 import type { Register, ThemeSetArgs } from 'claude-code'
 
+import type { Scheme } from '../types'
 import { makeColors } from './make-colors.js'
 
-// Colors live in ~/.claude/wheat-theme.json; the picker app and the
-// /wheat-theme command write it, and the mod repaints whenever it changes.
+// Colors live in ~/.claude/wheat-theme.json (written by the picker app and the
+// /wheat-theme command). The light/dark choice lives in ~/.claude/wheat-theme-mode
+// so every Claude Code chat follows the toggle. The mod repaints when either changes.
 let FILE = ''
+let MODE_FILE = ''
 const HEX = /^#[0-9a-f]{6}$/i
+const SCHEMES: readonly Scheme[] = ['auto', 'light', 'dark']
 
 type Pair = { bg: string; text: string }
 type Colors = { light: Pair; dark: Pair }
@@ -14,6 +19,8 @@ const DEFAULTS: Colors = {
   light: { bg: '#f5deb3', text: '#2b2114' },
   dark: { bg: '#211a10', text: '#f5e6c8' },
 }
+
+const scheme = atom({ plugin: 'wheat-theme', key: 'scheme' } as const, 'auto' as Scheme)
 
 const toRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 const toHex = (rgb: number[]) =>
@@ -39,7 +46,7 @@ const anchorsFor = (mode: 'light' | 'dark', { bg, text }: Pair) => {
   }
 }
 
-const lookFor = (colors: Colors) => {
+const lookFor = (colors: Colors, mode: Scheme = 'auto') => {
   const { theme, problems } = makeColors({
     label: 'Wheat',
     roles: { accent: '#8a5a1f', danger: '#b0392b', success: '#4f7a2e', warning: '#b07410', pro: '#6e4f8f' },
@@ -47,7 +54,7 @@ const lookFor = (colors: Colors) => {
     dark: { gray: { anchors: anchorsFor('dark', colors.dark) } },
   })
   const blocker = problems.find(line => line.startsWith("Desktop won't paint"))
-  const look: ThemeSetArgs = { colors: theme }
+  const look: ThemeSetArgs = mode === 'auto' ? { colors: theme } : { colors: theme, overrideColorScheme: mode }
   return { look, blocker }
 }
 
@@ -62,21 +69,29 @@ const parse = (raw: string): Colors | undefined => {
   }
 }
 
+const parseScheme = (raw: string | undefined): Scheme => {
+  const word = (raw ?? '').trim()
+  return (SCHEMES as readonly string[]).includes(word) ? (word as Scheme) : 'auto'
+}
+
 export const register: Register = on => {
-  let lastMtime = -1
+  let lastStamp = ''
+  let colors: Colors = DEFAULTS
 
   on('session.start', async ($, e, next) => {
     // Leave the status line stock: clear anything an earlier version put there.
     $.ui.status(undefined)
-    FILE = `${(await $.env.get('HOME')) ?? ''}/.claude/wheat-theme.json`
+    const home = (await $.env.get('HOME')) ?? ''
+    FILE = `${home}/.claude/wheat-theme.json`
+    MODE_FILE = `${home}/.claude/wheat-theme-mode`
     await $.command.register({
       name: 'wheat-theme',
       description: 'Set theme colors: light <bg> <text> dark <bg> <text>, or reset',
     })
 
-    const apply = async (colors: Colors) => {
+    const apply = async () => {
       try {
-        const { look, blocker } = lookFor(colors)
+        const { look, blocker } = lookFor(colors, await read($, scheme))
         if (blocker !== undefined) {
           $.ui.toast(`Wheat theme not applied: ${blocker}`)
           return
@@ -88,18 +103,56 @@ export const register: Register = on => {
     }
 
     const check = async () => {
-      const stat = await $.fs.stat(FILE).catch(() => undefined)
-      const mtime = stat?.mtimeMs ?? 0
-      if (mtime === lastMtime) return
-      lastMtime = mtime
-      const raw = stat === undefined ? undefined : await $.fs.read(FILE).catch(() => undefined)
-      await apply((raw !== undefined && parse(raw)) || DEFAULTS)
+      const [colorStat, modeStat] = await Promise.all([
+        $.fs.stat(FILE).catch(() => undefined),
+        $.fs.stat(MODE_FILE).catch(() => undefined),
+      ])
+      const stamp = `${colorStat?.mtimeMs ?? 0}:${modeStat?.mtimeMs ?? 0}`
+      if (stamp === lastStamp) return
+      lastStamp = stamp
+      const raw = colorStat === undefined ? undefined : await $.fs.read(FILE).catch(() => undefined)
+      colors = (raw !== undefined && parse(raw)) || DEFAULTS
+      const rawMode = modeStat === undefined ? undefined : await $.fs.read(MODE_FILE).catch(() => undefined)
+      await update($, scheme, () => parseScheme(rawMode))
+      await apply()
     }
 
     await check()
     $.clock.every(1500, () => void check())
 
     return next(e)
+  })
+
+  // The toggle: a small glyph in the gutter beside the message box (desktop app).
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'desktop' || e.props.maxColumns < 2) {
+      return next(e)
+    }
+    const { Box, Client } = $.ui.resolve(e)
+    const current = await read($, scheme)
+    return (
+      <Box width={2}>
+        <Client key="scheme" module="./mode-toggle.tsx" props={{ scheme: current }} width={2} />
+      </Box>
+    )
+  })
+
+  on('ui.message', async ($, e, next) => {
+    if (e.element !== 'scheme') {
+      return next(e)
+    }
+    const current = await read($, scheme)
+    const nextScheme = SCHEMES[(SCHEMES.indexOf(current) + 1) % SCHEMES.length] ?? 'auto'
+    // Writing the file is what tells every other Claude Code chat to follow.
+    await $.fs.write(MODE_FILE, nextScheme)
+    await update($, scheme, () => nextScheme)
+    try {
+      const { look, blocker } = lookFor(colors, nextScheme)
+      if (blocker === undefined) await $.theme.set(look)
+    } catch {
+      // The poller tries again within a couple of seconds.
+    }
+    return { props: { scheme: nextScheme } }
   })
 
   on('command.run', { command: 'wheat-theme' }, async ($, e) => {
@@ -112,13 +165,13 @@ export const register: Register = on => {
     if (m === null) {
       return { text: 'Usage: /wheat-theme light #bg #text dark #bg #text   (or: /wheat-theme reset)' }
     }
-    const [, lb = "", lt = "", db = "", dt = ""] = m
-    const colors: Colors = { light: { bg: lb, text: lt }, dark: { bg: db, text: dt } }
-    const { blocker } = lookFor(colors)
+    const [, lb = '', lt = '', db = '', dt = ''] = m
+    const next: Colors = { light: { bg: lb, text: lt }, dark: { bg: db, text: dt } }
+    const { blocker } = lookFor(next)
     if (blocker !== undefined) {
       return { text: `Not applied, the app would refuse it: ${blocker}` }
     }
-    await $.fs.write(FILE, JSON.stringify(colors, null, 2))
+    await $.fs.write(FILE, JSON.stringify(next, null, 2))
     return { text: 'Wheat theme colors applied.' }
   })
 }
