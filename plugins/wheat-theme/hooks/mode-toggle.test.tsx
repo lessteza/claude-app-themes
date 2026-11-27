@@ -13,14 +13,14 @@ type Sets = { overrideColorScheme?: string }[]
 
 // Stands in for the engine and the disk: HOME, no saved files yet, and a theme
 // that always draws. Returns what the mod wrote and which themes it set.
-const engine = (on: Parameters<TestBody>[1]) => {
+const engine = (on: Parameters<TestBody>[1], isOn = true) => {
   const writes: Writes = []
   const sets: Sets = []
   on('env.get', () => ({ value: '/home/test' }))
   on('ui.status', () => ({ value: undefined }))
   // Saved files exist but hold nothing usable, so the mod starts from Wheat and auto.
   on('fs.stat', () => ({ value: { kind: 'file', size: 0, mtimeMs: 1, isLink: false } }))
-  on('fs.read', () => ({ value: '' }))
+  on('fs.read', (_, e) => ({ value: e.path.endsWith('.json') ? JSON.stringify({ settings: { modeToggle: isOn } }) : '' }))
   on('fs.write', (_, e) => {
     writes.push({ path: e.path, text: e.text })
     return { value: undefined }
@@ -40,9 +40,9 @@ test('the toggle cycles auto, light, dark and back, and every chat follows', asy
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', in: 'scheme' }))?.text).toBe('◐')
+  expect((await ui.find({ type: 'Text', in: 'scheme' }))?.text).toBe('🌗')
 
-  for (const [glyph, scheme] of [['☀', 'light'], ['☾', 'dark'], ['◐', 'auto']] as const) {
+  for (const [glyph, scheme] of [['☀️', 'light'], ['🌙', 'dark'], ['🌗', 'auto']] as const) {
     await ui.pointer({ type: 'down', x: 0, y: 0, button: 'left' })
     expect((await ui.find({ type: 'Text', in: 'scheme' }))?.text).toBe(glyph)
     expect(writes.at(-1)).toEqual({ path: '/home/test/.claude/wheat-theme-mode', text: scheme })
@@ -58,6 +58,18 @@ test('the toggle stays off the terminal, which draws no theme', async ($, on) =>
     return <Text>engine</Text>
   })
   const ui = await $.ui.mount({ ...BESIDE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
+  await ui.unmount()
+})
+
+test('the toggle stays hidden until it is turned on in the picker', async ($, on) => {
+  engine(on, false)
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' })
   expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
   await ui.unmount()
 })

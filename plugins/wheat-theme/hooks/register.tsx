@@ -14,6 +14,8 @@ const SCHEMES: readonly Scheme[] = ['auto', 'light', 'dark']
 
 type Pair = { bg: string; text: string }
 type Colors = { light: Pair; dark: Pair }
+// Other settings, saved beside the colors. The light/dark switch is off unless turned on.
+type Settings = { modeToggle: boolean }
 
 const DEFAULTS: Colors = {
   light: { bg: '#f5deb3', text: '#2b2114' },
@@ -21,6 +23,7 @@ const DEFAULTS: Colors = {
 }
 
 const scheme = atom({ plugin: 'wheat-theme', key: 'scheme' } as const, 'auto' as Scheme)
+const showToggle = atom({ plugin: 'wheat-theme', key: 'showToggle' } as const, false)
 
 const toRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 const toHex = (rgb: number[]) =>
@@ -58,14 +61,17 @@ const lookFor = (colors: Colors, mode: Scheme = 'auto') => {
   return { look, blocker }
 }
 
-const parse = (raw: string): Colors | undefined => {
+const parse = (raw: string): { colors?: Colors; settings: Settings } => {
   try {
     const v = JSON.parse(raw)
     const ok = (p: unknown): p is Pair =>
       typeof p === 'object' && p !== null && HEX.test((p as Pair).bg) && HEX.test((p as Pair).text)
-    return ok(v.light) && ok(v.dark) ? { light: v.light, dark: v.dark } : undefined
+    return {
+      colors: ok(v.light) && ok(v.dark) ? { light: v.light, dark: v.dark } : undefined,
+      settings: { modeToggle: v.settings?.modeToggle === true },
+    }
   } catch {
-    return undefined
+    return { settings: { modeToggle: false } }
   }
 }
 
@@ -77,6 +83,7 @@ const parseScheme = (raw: string | undefined): Scheme => {
 export const register: Register = on => {
   let lastStamp = ''
   let colors: Colors = DEFAULTS
+  let settings: Settings = { modeToggle: false }
 
   on('session.start', async ($, e, next) => {
     // Leave the status line stock: clear anything an earlier version put there.
@@ -91,7 +98,9 @@ export const register: Register = on => {
 
     const apply = async () => {
       try {
-        const { look, blocker } = lookFor(colors, await read($, scheme))
+        // With the switch hidden, the theme follows the Mac, whatever it was left on.
+        const current = settings.modeToggle ? await read($, scheme) : 'auto'
+        const { look, blocker } = lookFor(colors, current)
         if (blocker !== undefined) {
           $.ui.toast(`Wheat theme not applied: ${blocker}`)
           return
@@ -111,7 +120,10 @@ export const register: Register = on => {
       if (stamp === lastStamp) return
       lastStamp = stamp
       const raw = colorStat === undefined ? undefined : await $.fs.read(FILE).catch(() => undefined)
-      colors = (raw !== undefined && parse(raw)) || DEFAULTS
+      const saved = raw === undefined ? { settings: { modeToggle: false } } : parse(raw)
+      colors = saved.colors ?? DEFAULTS
+      settings = saved.settings
+      await update($, showToggle, () => settings.modeToggle)
       const rawMode = modeStat === undefined ? undefined : await $.fs.read(MODE_FILE).catch(() => undefined)
       await update($, scheme, () => parseScheme(rawMode))
       await apply()
@@ -125,14 +137,14 @@ export const register: Register = on => {
 
   // The toggle: a small glyph in the gutter beside the message box (desktop app).
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'desktop' || e.props.maxColumns < 2) {
+    if (e.surface !== 'desktop' || e.props.maxColumns < 3 || !(await read($, showToggle))) {
       return next(e)
     }
     const { Box, Client } = $.ui.resolve(e)
     const current = await read($, scheme)
     return (
-      <Box width={2}>
-        <Client key="scheme" module="./mode-toggle.tsx" props={{ scheme: current }} width={2} />
+      <Box width={3}>
+        <Client key="scheme" module="./mode-toggle.tsx" props={{ scheme: current }} width={3} />
       </Box>
     )
   })
@@ -157,13 +169,21 @@ export const register: Register = on => {
 
   on('command.run', { command: 'wheat-theme' }, async ($, e) => {
     const args = String(e.args ?? '').trim()
+    // Keep the other settings when the command saves colors.
+    const keep = (extra?: Partial<Settings>) => ({ settings: { ...settings, ...extra } })
+    const toggleArg = /\btoggle\s+(on|off)\b/i.exec(args)?.[1]?.toLowerCase()
+    const toggle = toggleArg === undefined ? undefined : { modeToggle: toggleArg === 'on' }
     if (args === 'reset') {
-      await $.fs.write(FILE, JSON.stringify(DEFAULTS, null, 2))
+      await $.fs.write(FILE, JSON.stringify({ ...DEFAULTS, ...keep() }, null, 2))
       return { text: 'Wheat theme reset to defaults.' }
     }
     const m = args.match(/light\s+(#[0-9a-f]{6})\s+(#[0-9a-f]{6})\s+dark\s+(#[0-9a-f]{6})\s+(#[0-9a-f]{6})/i)
+    if (m === null && toggle !== undefined) {
+      await $.fs.write(FILE, JSON.stringify({ ...colors, ...keep(toggle) }, null, 2))
+      return { text: `Light/dark switch turned ${toggleArg}.` }
+    }
     if (m === null) {
-      return { text: 'Usage: /wheat-theme light #bg #text dark #bg #text   (or: /wheat-theme reset)' }
+      return { text: 'Usage: /wheat-theme light #bg #text dark #bg #text [toggle on|off]   (or: /wheat-theme reset, /wheat-theme toggle on|off)' }
     }
     const [, lb = '', lt = '', db = '', dt = ''] = m
     const next: Colors = { light: { bg: lb, text: lt }, dark: { bg: db, text: dt } }
@@ -171,7 +191,7 @@ export const register: Register = on => {
     if (blocker !== undefined) {
       return { text: `Not applied, the app would refuse it: ${blocker}` }
     }
-    await $.fs.write(FILE, JSON.stringify(next, null, 2))
+    await $.fs.write(FILE, JSON.stringify({ ...next, ...keep(toggle) }, null, 2))
     return { text: 'Wheat theme colors applied.' }
   })
 }

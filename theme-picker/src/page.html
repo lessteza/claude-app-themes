@@ -120,6 +120,17 @@
   .fill { height: 100%; border-radius: 3px; transition: width .3s, background .3s; }
   .warn { color: var(--ui-bad); font-size: 12px; line-height: 1.4; }
 
+  /* other settings */
+  .opt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: 10px; cursor: pointer; }
+  .opt-text { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+  .opt .nm { font-weight: 500; }
+  .opt .hint { font-size: 11.5px; color: var(--ui-dim); }
+  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--ui-line-strong); transition: background-color .2s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--ui-panel); box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .2s cubic-bezier(.3,.7,.4,1); }
+  .opt input:checked + .switch { background: var(--ui-text); }
+  .opt input:checked + .switch::after { transform: translateX(14px); background: var(--ui-bg); }
+  .opt input:focus-visible + .switch { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-text) 20%, transparent); }
   .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
   /* Undo: a quiet fallback, the opposite of Apply. */
   .undo {
@@ -214,6 +225,18 @@
         <div class="warn" id="warn" hidden></div>
       </section>
 
+      <section>
+        <p class="label">Other settings</p>
+        <label class="opt">
+          <span class="opt-text">
+            <span class="nm">Light/dark switch</span>
+            <span class="hint">A 🌗 button beside Claude's message box</span>
+          </span>
+          <input type="checkbox" role="switch" id="opt-toggle">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+      </section>
+
       <div class="foot">
         <div class="cmd" id="cmd" hidden></div>
         <button class="undo" id="reset" disabled>Undo changes</button>
@@ -281,17 +304,19 @@ const ALL = Object.assign({}, ...Object.values(GROUPS))
 const HEX = /^#[0-9a-f]{6}$/i
 const toPair = ([bg, text]) => ({ bg, text })
 
-const state = { light: toPair(ALL.Wheat.light), dark: toPair(ALL.Wheat.dark), mode: 'light' }
+const state = { light: toPair(ALL.Wheat.light), dark: toPair(ALL.Wheat.dark), settings: { modeToggle: false }, mode: 'light' }
 if (window.__INITIAL__) {
   const i = window.__INITIAL__, ok = p => p && HEX.test(p.bg) && HEX.test(p.text)
   if (ok(i.light)) state.light = { bg: i.light.bg, text: i.light.text }
   if (ok(i.dark)) state.dark = { bg: i.dark.bg, text: i.dark.text }
+  state.settings = { modeToggle: i.settings?.modeToggle === true }
 }
 const BRIDGE = window.webkit?.messageHandlers?.apply
 // What Claude is wearing now, so Apply is off until something changes.
-const key = () => [state.light.bg, state.light.text, state.dark.bg, state.dark.text].join().toLowerCase()
+const key = () => [state.light.bg, state.light.text, state.dark.bg, state.dark.text, state.settings.modeToggle].join().toLowerCase()
+const saveable = () => ({ light: state.light, dark: state.dark, settings: state.settings })
 // The colors Claude wore when the picker opened (Wheat when nothing was saved yet).
-let savedColors = { light: { ...state.light }, dark: { ...state.dark } }
+let savedColors = { light: { ...state.light }, dark: { ...state.dark }, settings: { ...state.settings } }
 let saved = key()
 let pending = null, pendingColors = null
 const $ = id => document.getElementById(id)
@@ -362,8 +387,9 @@ for (const key of ['bg', 'text']) {
   hex.addEventListener('keydown', e => { if (e.key === 'Enter') hex.blur() })
 }
 $('reset').addEventListener('click', () => {
-  state.light = { ...savedColors.light }; state.dark = { ...savedColors.dark }; render()
+  state.light = { ...savedColors.light }; state.dark = { ...savedColors.dark }; state.settings = { ...savedColors.settings }; render()
 })
+$('opt-toggle').addEventListener('change', e => { state.settings = { ...state.settings, modeToggle: e.target.checked }; render() })
 
 // ---- render ----
 let blocker
@@ -428,7 +454,8 @@ function render() {
   $('reset').title = isSame ? 'Nothing to undo' : (BRIDGE ? 'Go back to the colors Claude has now' : 'Go back to the colors you started with')
   $('apply').disabled = !!blocker || unchanged
   $('apply').title = blocker ? "Claude can't use these colors" : unchanged ? 'Claude already has these colors' : ''
-  $('cmd').textContent = `/wheat-theme light ${state.light.bg} ${state.light.text} dark ${state.dark.bg} ${state.dark.text}`
+  $('cmd').textContent = `/wheat-theme light ${state.light.bg} ${state.light.text} dark ${state.dark.bg} ${state.dark.text} toggle ${state.settings.modeToggle ? 'on' : 'off'}`
+  $('opt-toggle').checked = state.settings.modeToggle
 }
 
 // ---- apply ----
@@ -444,7 +471,7 @@ window.__applied = (ok, msg) => {
 }
 if (!BRIDGE) { $('apply').textContent = 'Copy command'; $('cmd').hidden = false }
 $('apply').addEventListener('click', async () => {
-  if (BRIDGE) { pending = key(); pendingColors = JSON.stringify({ light: state.light, dark: state.dark }); BRIDGE.postMessage(JSON.stringify({ light: state.light, dark: state.dark })); return }
+  if (BRIDGE) { pending = key(); pendingColors = JSON.stringify(saveable()); BRIDGE.postMessage(JSON.stringify(saveable())); return }
   try { await navigator.clipboard.writeText($('cmd').textContent); toast('Copied, paste it into Claude') }
   catch { toast('Copy the command below by hand', true) }
 })
