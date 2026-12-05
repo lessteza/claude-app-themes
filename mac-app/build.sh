@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds "Claude Coat.app" (universal) and a zip to share.
 set -e
+# The version people see, and what the update check compares with the latest release.
+VERSION="${VERSION:-0.2.1}"
 cd "$(dirname "$0")"
 APP="build/Claude Coat.app"
 python3 build-page.py
@@ -21,7 +23,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>ClaudeCoat</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>

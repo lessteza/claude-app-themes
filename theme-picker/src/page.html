@@ -51,6 +51,12 @@
   .toast { color: var(--ui-text); font-weight: 500; opacity: 0; transform: translateY(2px); transition: .25s; }
   .toast.show { opacity: 1; transform: none; }
   .toast.bad { color: var(--ui-bad); }
+  .update {
+    font: inherit; font-size: 12px; font-weight: 500; color: var(--ui-text); background: transparent;
+    border: 1px solid var(--ui-line-strong); border-radius: 999px; padding: 5px 11px; cursor: pointer;
+  }
+  .update:hover { background: var(--ui-hover); }
+  .update[hidden] { display: none; }
   .primary {
     border: 0; border-radius: 8px; padding: 7px 16px; font-weight: 600; cursor: pointer;
     background: var(--ui-accent); color: var(--ui-on-accent); transition: transform .1s, opacity .2s;
@@ -178,6 +184,7 @@
     <span class="sub">themes for Claude Code</span>
     <span class="grow"></span>
     <span class="toast" id="toast" role="status"></span>
+    <button class="update" id="update" hidden>Update available</button>
     <button class="primary" id="apply">Apply to Claude</button>
     <span class="logo" aria-hidden="true"><!--ICON--></span>
   </header>
@@ -464,6 +471,14 @@ const toast = (text, bad) => {
   const t = $('toast'); t.textContent = text; t.classList.toggle('bad', !!bad); t.classList.add('show')
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600)
 }
+// The app calls this when GitHub has a newer release; the chip opens the download page.
+window.__update = version => {
+  const chip = $('update')
+  chip.textContent = `Update available · ${version}`
+  chip.title = 'Open the download page'
+  chip.hidden = false
+}
+$('update').addEventListener('click', () => window.webkit?.messageHandlers?.openUpdate?.postMessage(''))
 window.__applied = (ok, msg) => {
   if (!ok) return toast('Could not save: ' + msg, true)
   saved = pending; savedColors = JSON.parse(pendingColors); render(); toast('Applied ✓')

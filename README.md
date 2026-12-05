@@ -30,9 +30,15 @@ In a Claude Code session, type:
 
 Answer `y` to add the marketplace, then pick a scope. The default look is wheat in light mode and warm brown in dark mode.
 
+To get a newer version of the mod later, run:
+
+```
+/plugin marketplace update claude-app-themes
+```
+
 ## Pick colors
 
-**With the Mac app:** download **Claude.Coat.zip** from the [latest release](https://github.com/lessteza/claude-app-themes/releases/latest), unzip it, and open **Claude Coat.app** (or build it yourself, below). The app isn't notarized, so the first time, right-click it and choose **Open**. Choose a preset or your own background and text colors for light and dark mode, then press **Apply to Claude**.
+**With the Mac app:** download **Claude.Coat.zip** from the [latest release](https://github.com/lessteza/claude-app-themes/releases/latest), unzip it, and open **Claude Coat.app** (or build it yourself, below). The app isn't notarized, so the first time, right-click it and choose **Open**. Choose a preset or your own background and text colors for light and dark mode, then press **Apply to Claude**. When a newer version is out, an **Update available** button shows in the app's header and opens the download page.
 
 **Without the app:** open `theme-picker/index.html` in a browser, choose colors, and paste the command it gives you into Claude Code:
 
