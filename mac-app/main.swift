@@ -2,6 +2,9 @@ import AppKit
 import WebKit
 
 let colorsURL = FileManager.default.homeDirectoryForCurrentUser
+    .appendingPathComponent(".claude/coat.json")
+// Colors saved before the rename, read when nothing is saved under the new name yet.
+let oldColorsURL = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".claude/wheat-theme.json")
 
 final class Bridge: NSObject, WKScriptMessageHandler {
@@ -27,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         let ucc = WKUserContentController()
         ucc.add(bridge, name: "apply")
-        if let data = try? Data(contentsOf: colorsURL), let saved = String(data: data, encoding: .utf8),
+        if let data = (try? Data(contentsOf: colorsURL)) ?? (try? Data(contentsOf: oldColorsURL)), let saved = String(data: data, encoding: .utf8),
            (try? JSONSerialization.jsonObject(with: data)) != nil {
             ucc.addUserScript(WKUserScript(source: "window.__INITIAL__ = \(saved);",
                                            injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -41,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "Theme Picker"
+        window.title = "Claude Coat"
         window.contentView = web
         window.center()
         window.setFrameAutosaveName("main")
@@ -61,7 +64,7 @@ app.setActivationPolicy(.regular)
 let main = NSMenu()
 let appItem = NSMenuItem(); main.addItem(appItem)
 let appMenu = NSMenu()
-appMenu.addItem(withTitle: "Quit Wheat Theme Picker", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+appMenu.addItem(withTitle: "Quit Claude Coat", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 appItem.submenu = appMenu
 let editItem = NSMenuItem(); main.addItem(editItem)
 let edit = NSMenu(title: "Edit")

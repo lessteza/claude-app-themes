@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Theme Picker</title>
+<title>Claude Coat</title>
 <style>
   :root {
     --ui-bg: #f3f2f0; --ui-panel: #ffffff; --ui-line: #e4e2de; --ui-line-strong: #d2cfca;
@@ -174,8 +174,8 @@
 <body>
 <div class="app">
   <header class="bar">
-    <h1>Theme Picker</h1>
-    <span class="sub">for Claude</span>
+    <h1>Claude Coat</h1>
+    <span class="sub">themes for Claude Code</span>
     <span class="grow"></span>
     <span class="toast" id="toast" role="status"></span>
     <button class="primary" id="apply">Apply to Claude</button>
@@ -1521,7 +1521,7 @@ function render() {
   blocker = undefined
   try {
     const { problems } = makeColors({
-      label: 'Wheat',
+      label: 'Claude Coat',
       roles: { accent: '#8a5a1f', danger: '#b0392b', success: '#4f7a2e', warning: '#b07410', pro: '#6e4f8f' },
       light: { gray: { anchors: anchorsOf('light', state.light) } },
       dark: { gray: { anchors: anchorsOf('dark', state.dark) } },
@@ -1555,7 +1555,7 @@ function render() {
   $('reset').title = isSame ? 'Nothing to undo' : (BRIDGE ? 'Go back to the colors Claude has now' : 'Go back to the colors you started with')
   $('apply').disabled = !!blocker || unchanged
   $('apply').title = blocker ? "Claude can't use these colors" : unchanged ? 'Claude already has these colors' : ''
-  $('cmd').textContent = `/wheat-theme light ${state.light.bg} ${state.light.text} dark ${state.dark.bg} ${state.dark.text} toggle ${state.settings.modeToggle ? 'on' : 'off'}`
+  $('cmd').textContent = `/coat light ${state.light.bg} ${state.light.text} dark ${state.dark.bg} ${state.dark.text} toggle ${state.settings.modeToggle ? 'on' : 'off'}`
   $('opt-toggle').checked = state.settings.modeToggle
 }
 

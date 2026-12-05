@@ -3,9 +3,9 @@
   "owner": { "name": "lessteza" },
   "plugins": [
     {
-      "name": "wheat-theme",
-      "source": "./plugins/wheat-theme",
-      "description": "Custom color themes for Claude Code in the Claude desktop app, set from a Mac picker app or the /wheat-theme command."
+      "name": "coat",
+      "source": "./plugins/coat",
+      "description": "Custom color themes for Claude Code in the Claude desktop app, set from a Mac picker app or the /coat command."
     }
   ]
 }

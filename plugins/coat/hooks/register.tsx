@@ -4,8 +4,8 @@ import type { Register, ThemeSetArgs } from 'claude-code'
 import type { Scheme } from '../types'
 import { makeColors } from './make-colors.js'
 
-// Colors live in ~/.claude/wheat-theme.json (written by the picker app and the
-// /wheat-theme command). The light/dark choice lives in ~/.claude/wheat-theme-mode
+// Colors live in ~/.claude/coat.json (written by the picker app and the
+// /coat command). The light/dark choice lives in ~/.claude/coat-mode
 // so every Claude Code chat follows the toggle. The mod repaints when either changes.
 let FILE = ''
 let MODE_FILE = ''
@@ -22,8 +22,8 @@ const DEFAULTS: Colors = {
   dark: { bg: '#211a10', text: '#f5e6c8' },
 }
 
-const scheme = atom({ plugin: 'wheat-theme', key: 'scheme' } as const, 'auto' as Scheme)
-const showToggle = atom({ plugin: 'wheat-theme', key: 'showToggle' } as const, false)
+const scheme = atom({ plugin: 'coat', key: 'scheme' } as const, 'auto' as Scheme)
+const showToggle = atom({ plugin: 'coat', key: 'showToggle' } as const, false)
 
 const toRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 const toHex = (rgb: number[]) =>
@@ -51,7 +51,7 @@ const anchorsFor = (mode: 'light' | 'dark', { bg, text }: Pair) => {
 
 const lookFor = (colors: Colors, mode: Scheme = 'auto') => {
   const { theme, problems } = makeColors({
-    label: 'Wheat',
+    label: 'Claude Coat',
     roles: { accent: '#8a5a1f', danger: '#b0392b', success: '#4f7a2e', warning: '#b07410', pro: '#6e4f8f' },
     light: { gray: { anchors: anchorsFor('light', colors.light) } },
     dark: { gray: { anchors: anchorsFor('dark', colors.dark) } },
@@ -89,10 +89,19 @@ export const register: Register = on => {
     // Leave the status line stock: clear anything an earlier version put there.
     $.ui.status(undefined)
     const home = (await $.env.get('HOME')) ?? ''
-    FILE = `${home}/.claude/wheat-theme.json`
-    MODE_FILE = `${home}/.claude/wheat-theme-mode`
+    FILE = `${home}/.claude/coat.json`
+    MODE_FILE = `${home}/.claude/coat-mode`
+    // Carry over colors and the light/dark choice saved before the rename.
+    for (const [from, to] of [
+      [`${home}/.claude/wheat-theme.json`, FILE],
+      [`${home}/.claude/wheat-theme-mode`, MODE_FILE],
+    ] as const) {
+      const isNew = (await $.fs.stat(to).catch(() => undefined)) === undefined
+      const old = isNew ? await $.fs.read(from).catch(() => undefined) : undefined
+      if (old !== undefined) await $.fs.write(to, old)
+    }
     await $.command.register({
-      name: 'wheat-theme',
+      name: 'coat',
       description: 'Set theme colors: light <bg> <text> dark <bg> <text>, or reset',
     })
 
@@ -102,12 +111,12 @@ export const register: Register = on => {
         const current = settings.modeToggle ? await read($, scheme) : 'auto'
         const { look, blocker } = lookFor(colors, current)
         if (blocker !== undefined) {
-          $.ui.toast(`Wheat theme not applied: ${blocker}`)
+          $.ui.toast(`Claude Coat not applied: ${blocker}`)
           return
         }
         await $.theme.set(look)
       } catch (error) {
-        $.ui.toast(`Wheat theme not applied: ${String(error)}`)
+        $.ui.toast(`Claude Coat not applied: ${String(error)}`)
       }
     }
 
@@ -167,7 +176,7 @@ export const register: Register = on => {
     return { props: { scheme: nextScheme } }
   })
 
-  on('command.run', { command: 'wheat-theme' }, async ($, e) => {
+  on('command.run', { command: 'coat' }, async ($, e) => {
     const args = String(e.args ?? '').trim()
     // Keep the other settings when the command saves colors.
     const keep = (extra?: Partial<Settings>) => ({ settings: { ...settings, ...extra } })
@@ -175,7 +184,7 @@ export const register: Register = on => {
     const toggle = toggleArg === undefined ? undefined : { modeToggle: toggleArg === 'on' }
     if (args === 'reset') {
       await $.fs.write(FILE, JSON.stringify({ ...DEFAULTS, ...keep() }, null, 2))
-      return { text: 'Wheat theme reset to defaults.' }
+      return { text: 'Claude Coat reset to Wheat.' }
     }
     const m = args.match(/light\s+(#[0-9a-f]{6})\s+(#[0-9a-f]{6})\s+dark\s+(#[0-9a-f]{6})\s+(#[0-9a-f]{6})/i)
     if (m === null && toggle !== undefined) {
@@ -183,7 +192,7 @@ export const register: Register = on => {
       return { text: `Light/dark switch turned ${toggleArg}.` }
     }
     if (m === null) {
-      return { text: 'Usage: /wheat-theme light #bg #text dark #bg #text [toggle on|off]   (or: /wheat-theme reset, /wheat-theme toggle on|off)' }
+      return { text: 'Usage: /coat light #bg #text dark #bg #text [toggle on|off]   (or: /coat reset, /coat toggle on|off)' }
     }
     const [, lb = '', lt = '', db = '', dt = ''] = m
     const next: Colors = { light: { bg: lb, text: lt }, dark: { bg: db, text: dt } }
@@ -192,6 +201,6 @@ export const register: Register = on => {
       return { text: `Not applied, the app would refuse it: ${blocker}` }
     }
     await $.fs.write(FILE, JSON.stringify({ ...next, ...keep(toggle) }, null, 2))
-    return { text: 'Wheat theme colors applied.' }
+    return { text: 'Claude Coat colors applied.' }
   })
 }
