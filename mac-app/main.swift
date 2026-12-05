@@ -25,8 +25,8 @@ final class Bridge: NSObject, WKScriptMessageHandler {
 
 // Where new versions are published. The app only ever opens this page, never a
 // link from the response, and an offline or failed check shows nothing.
-let releasesAPI = URL(string: "https://api.github.com/repos/lessteza/claude-app-themes/releases/latest")!
-let releasesPage = URL(string: "https://github.com/lessteza/claude-app-themes/releases/latest")!
+let releasesAPI = URL(string: "https://api.github.com/repos/lessteza/claude-coat/releases/latest")!
+let releasesPage = URL(string: "https://github.com/lessteza/claude-coat/releases/latest")!
 
 // "0.10.1" is newer than "0.9.3": compare number by number.
 func isNewer(_ remote: String, than local: String) -> Bool {
